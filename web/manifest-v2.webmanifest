@@ -1,5 +1,5 @@
 {
-  "id": "/control-tower/parish-day/web/",
+  "id": "/ParishDay_App/web/",
   "name": "본당설립 50주년 기념행사 출석체크",
   "short_name": "50주년 출석",
   "start_url": "./",

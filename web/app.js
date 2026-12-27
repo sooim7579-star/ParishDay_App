@@ -327,16 +327,19 @@
       state.boot = b; return b;
     });
   }
+  function myBar() { return TRACK || DEMO ? '' : '<a class="mybar" href="#/my" data-main><span class="ms">★</span><span class="mt"><b>내 점수 확인하기</b><em>이름과 생년월일만 넣으면 돼요</em></span><span class="harrow">›</span></a>'; }
   function needCodeScreen(next, msg) {
-    $app.innerHTML = '<div class="wrap"><div class="top"><small>행사 운영</small><h1>행사 코드를 넣어 주세요</h1></div><div class="body">' +
+    var toScan = !next || next === '#/';   // 처음 화면으로 들어온 봉사자는 코드 넣고 바로 출석 찍기로
+    $app.innerHTML = '<div class="wrap"><div class="top"><small>본당설립 50주년 기념행사</small><h1>출석체크</h1></div><div class="body who">' +
       demoNote() + (msg ? '<div class="note warn">' + esc(msg) + '</div>' : '') +
-      (TRACK || DEMO ? '' : '<div class="menu"><a href="#/my" data-main><div class="ic">★</div><div><b>신자이신가요? 내 점수 보기</b><p>코드 없이 이름과 생년월일만 넣으면 돼요</p></div></a></div>') +
-      '<div class="card"><label class="l">행사 코드 (봉사자·운영자용 6자리)</label><input class="inp" id="code" inputmode="numeric" autocomplete="off" value="' + esc(LS.get('code', '')) + '">' +
-      '<button class="btn" id="ok">확인</button></div>' + resetLink('코드를 잊으셨나요?') + '</div></div>';
+      myBar() +
+      '<div class="card codebox"><h2>봉사자 · 운영자</h2><p class="muted">받으신 행사 코드 6자리를 넣어 주세요</p><input class="inp lg" id="code" inputmode="numeric" autocomplete="off" placeholder="행사 코드 6자리" value="' + esc(LS.get('code', '')) + '">' +
+      '<button class="btn lg go2" id="ok">' + (toScan ? '▦ 출석 찍기 시작' : '확인') + '</button></div>' + resetLink('코드를 잊으셨나요?') + '</div></div>';
     enterGo(['code'], 'ok');
     document.getElementById('ok').onclick = function () {
       LS.set('code', document.getElementById('code').value.trim());
       state.boot = null;
+      if (toScan) { location.hash = '#/scan'; return; }
       route(next);
     };
   }
@@ -352,20 +355,28 @@
   // ---------- 첫 화면 ----------
   function viewHome() {
     withBoot(function (b) {
-      $app.innerHTML = '<div class="wrap xl home"><div class="top">' + (TRACK ? '<span class="yic">' + YICON + '</span>' : '') + '<small>' + esc(TRACK ? '청년 프로그램' : (b.settings.parishName || '본당 행사')) + ' · ' + esc(b.settings.start) + ' ~ ' + esc(b.settings.end) + '</small><h1>' + esc(b.settings.eventName) + ' 출석체크</h1>' + (TRACK ? '<a class="back" href="#/" data-main>본당 행사</a>' : '') + '</div>' +
+      var wideScr = window.matchMedia && window.matchMedia('(min-width: 900px)').matches;
+      $app.innerHTML = '<div class="wrap xl home2"><div class="top">' + (TRACK ? '<span class="yic">' + YICON + '</span>' : '') + '<small>' + esc(TRACK ? '청년 프로그램' : (b.settings.parishName || '본당 행사')) + ' · ' + esc(b.settings.start) + ' ~ ' + esc(b.settings.end) + '</small><h1>' + esc(b.settings.eventName) + ' 출석체크</h1>' + (TRACK ? '<a class="back" href="#/" data-main>본당 행사</a>' : '') + '</div>' +
         '<div class="body">' + demoNote() + (TRACK ? '' : '<div id="instbar">' + installHtml() + '</div>') +
-        (!TRACK && b.isYouth ? '<div class="menu"><a class="ycard" href="#/y/"><div class="ic yi">' + YICON + '</div><div><b>청년 프로그램</b><p>청년 행사 · 점수 · 순위 · 추첨이 본당과 따로 돌아가요</p></div></a></div>' : '') +
         (TRACK ? '<div class="note">청년 행사만 모아 따로 점수를 매기고 추첨해요. 본당 행사 출석은 <a href="#/" data-main>본당 행사</a> 쪽에서 찍으면 본당 점수에 한 번만 들어가요.</div>' : '') +
-        '<div class="menu">' +
-        '<a href="#/scan"><div class="ic">▦</div><div><b>출석 찍기 (봉사자)</b><p>이름표 바코드 찍기 (폰 카메라 · 스캐너 기기)</p></div></a>' +
-        '<a href="#/board"><div class="ic">▤</div><div><b>현황판</b><p>순위 · 프로그램별 인원 · 경품 추첨</p></div></a>' +
-        '<a href="#/people"><div class="ic">☷</div><div><b>개인별 집계</b><p>날짜 있는 행사 참여 · 총점 · 몇 점 이상</p></div></a>' +
-        '<a href="#/tv"><div class="ic">▭</div><div><b>큰 화면 띄우기 (TV·모니터)</b><p>순위가 10초마다 자동으로 넘어가요</p></div></a>' +
-        '<a href="#/admin"><div class="ic">⚙</div><div><b>관리자</b><p>명단 · 프로그램 · 점수 · 기간</p></div></a>' +
-        (b.settings.qrOn ? '<a href="#/print/qr"><div class="ic">▣</div><div><b>프로그램 QR 인쇄</b><p>프로그램마다 1장 · 참여자가 직접 찍어 출석</p></div></a>' : '') +
-        '<a href="#/print/tags"><div class="ic">▥</div><div><b>이름표 바코드 인쇄</b><p>신자 개인번호 바코드</p></div></a>' +
-        '</div><p class="muted" style="text-align:center;margin-top:8px"><a href="#" id="logout" style="color:inherit">행사 코드 다시 넣기</a></p></div></div>';
-      document.getElementById('logout').onclick = function (e) { e.preventDefault(); LS.del('code'); LS.del('pin'); state.boot = null; route(); };
+        '<div class="toprow"><a class="hero2" href="#/scan"><span class="hi">▦</span><span class="ht"><b>출석 찍기 시작</b><em>' + (wideScr ? '누르면 바코드 기기로 바로 찍을 수 있어요' : '누르면 카메라가 바로 켜져요') + '</em></span><span class="harrow">›</span></a>' +
+        '<div class="side">' + myBar() +
+        (!TRACK && b.isYouth ? '<a class="ybar" href="#/y/"><span class="ic yi">' + YICON + '</span><span class="mt"><b>청년 프로그램</b><em>청년 행사 출석 · 점수는 따로</em></span><span class="harrow">›</span></a>' : '') + '</div></div>' +
+        '<h3 class="sec">결과 보기</h3><div class="tiles">' +
+        '<a href="#/board"><span class="ti">▤</span><b>현황판</b><em>순위 · 추첨</em></a>' +
+        '<a href="#/people"><span class="ti">☷</span><b>개인별 집계</b><em>참여 · 총점</em></a>' +
+        '<a href="#/tv"><span class="ti">▭</span><b>큰 화면</b><em>TV · 모니터</em></a></div>' +
+        '<h3 class="sec">운영자</h3><div class="rows">' +
+        '<a href="#/admin"><span class="ti">⚙</span><span class="mt"><b>관리자</b><em>명단 · 행사 · 점수 · 기간 (비밀번호)</em></span><span class="harrow">›</span></a>' +
+        '<a href="#/print/tags"><span class="ti">▥</span><span class="mt"><b>이름표 바코드 인쇄</b><em>이름표 없는 분용</em></span><span class="harrow">›</span></a>' +
+        (b.settings.qrOn ? '<a href="#/print/qr"><span class="ti">▣</span><span class="mt"><b>프로그램 QR 인쇄</b><em>참여자가 직접 찍는 QR</em></span><span class="harrow">›</span></a>' : '') +
+        '</div>' +
+        '<button class="leave" id="logout">봉사를 마쳤어요 · 이 기기에서 나가기</button></div></div>';
+      document.getElementById('logout').onclick = function (e) {
+        e.preventDefault();
+        if (!confirm('이 기기에서 나갈까요?\n다음에 쓸 때는 행사 코드를 다시 넣어야 해요. 출석 기록은 그대로예요.')) return;
+        LS.del('code'); LS.del('pin'); state.boot = null; route();
+      };
       bindInstall();
     }, '#/');
   }
@@ -670,7 +681,8 @@
       $app.innerHTML = '<div class="wrap"><div class="body"><p class="muted" style="text-align:center;margin-top:40px">불러오는 중…</p></div></div>';
       api('myInfo', q).then(function (r) {
         if (r.needBapt) return form('', { name: q.name, birth: q.birth, needBapt: true });
-        LS.set('my', { key: r.key, name: nm });
+        var shared = !!LS.get('code', '');   // 봉사자·관리자 기기: 남의 점수를 봐도 기기에 남기지 않음
+        if (!shared) LS.set('my', { key: r.key, name: nm }); else LS.del('my');
         var m = myCalc(r.programs, r.p), st = r.settings, young = isYouthBy(r.by, st, r.today) && r.ySettings;
         var ym = young ? myCalc(r.yPrograms, r.yp) : null;
         var req = m.stamps.filter(function (x) { return x.required; }), done = req.filter(function (x) { return x.done; }).length;
@@ -681,10 +693,11 @@
             '<div class="card" id="ylist" style="display:none"><h2>청년 행사</h2>' + stampList(ym.stamps) + '</div>' : '') +
           '<div class="card"><h2>본당 행사 <small>참여한 행사 · 남은 행사</small></h2>' + stampList(m.stamps) + '</div>' +
           '<p class="muted">출석은 행사장에서 봉사자가 이름표 바코드를 찍으면 들어가요. 방금 찍은 출석은 잠시 뒤에 보일 수 있어요.</p>' +
-          '<p class="muted" style="text-align:center"><a href="#" id="other" style="color:inherit">다른 사람으로 보기</a></p></div></div>';
+          (shared ? '<div class="note">봉사자 기기라서 이 분 정보는 기억하지 않아요. 다 보셨으면 아래 <b>닫기</b>를 눌러 주세요.</div><button class="btn lg" id="close">닫기</button>' : '<p class="muted" style="text-align:center"><a href="#" id="other" style="color:inherit">다른 사람으로 보기</a></p>') + '</div></div>';
         var yt = document.getElementById('ytog');
         if (yt) yt.onclick = function (e) { e.preventDefault(); var l = document.getElementById('ylist'); l.style.display = l.style.display === 'none' ? '' : 'none'; };
-        document.getElementById('other').onclick = function (e) { e.preventDefault(); LS.del('my'); form(); };
+        var ot = document.getElementById('other'); if (ot) ot.onclick = function (e) { e.preventDefault(); LS.del('my'); form(); };
+        var cl = document.getElementById('close'); if (cl) cl.onclick = function () { LS.del('my'); go('#/'); };
       }).catch(function (e) { LS.del('my'); form(e.message, { name: q.name }); });
     }
   }
@@ -717,7 +730,7 @@
   function viewBoard() {
     withBoot(function (b) {
       var showAll = false, last = null, drawMsg = '', nextLabel = null;
-      $app.innerHTML = '<div class="wrap wide board"><div class="top"><small id="period"></small><h1>' + esc(b.settings.eventName) + ' 현황판 <span class="live">● 실시간</span></h1><a class="back" href="#/">처음</a></div><div class="body" id="bb"><p class="muted">불러오는 중…</p></div></div>';
+      $app.innerHTML = '<div class="wrap wide board b2"><div class="top"><small id="period"></small><h1>' + esc(b.settings.eventName) + ' 현황판 <span class="live">● 실시간</span></h1><div class="topact"><button class="btn sm gold" id="csv">엑셀 내려받기</button><a class="back" href="#/">처음</a></div></div><div class="body" id="bb"><p class="muted">불러오는 중…</p></div></div>';
       function load() {
         api('stats', codeReq()).then(function (s) { last = s; render(); }).catch(function (e) {
           document.getElementById('bb').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>';
@@ -737,23 +750,25 @@
           '<div class="k"><p>추첨 대상 (' + esc(t.drawRule) + ')</p><b>' + fmt(t.completers) + '</b><i>명</i></div>' +
           '<div class="k"><p>오늘 출석</p><b>' + fmt(t.todayChecks) + '</b><i>회</i></div></div>' +
           '<div class="grid">' +
-          '<div class="card"><h2>개인 순위 <a class="btn sm ghost" href="#/people" style="width:auto;margin:0;padding:6px 12px;font-size:12px">개인별 집계 ›</a></h2>' + (people.length ? people.map(function (p) {
+          '<div class="card"><h2>개인 순위 <a class="hlink" href="#/people">개인별 집계 보기 ›</a></h2>' + (people.length ? people.map(function (p) {
             return '<div class="rk"><div class="' + medal(p.rank) + '">' + p.rank + '</div><div class="nm">' + esc(p.name) + '<small>' + esc(p.zone) + '</small></div><div class="pt">' + fmt(p.points) + '점</div></div>';
           }).join('') : '<p class="muted">아직 기록이 없어요.</p>') +
           (s.people.length > 10 ? '<button class="btn sm ghost" id="more" style="margin-top:10px">' + (showAll ? '10위까지만' : '전체 ' + s.people.length + '명 보기') + '</button>' : '') + '</div>' +
           '<div class="card"><h2>구역 순위 <small>참여율 · 구역 점수 합계</small></h2>' + (s.zones.length ? s.zones.map(function (z) {
             return '<div class="rk"><div class="' + medal(z.rank) + '">' + z.rank + '</div><div class="nm">' + esc(z.zone) + '<small>참여 ' + z.participants + '/' + z.members + '명</small></div><div class="zpct" title="참여한 신자 ÷ 구역 신자">' + zPct(z) + '</div><div class="pt">' + fmt(z.points) + '점</div></div>';
-          }).join('') : '<p class="muted">아직 기록이 없어요.</p>') + '</div>' +
-          '<div class="card"><h2>프로그램별 인원 <button class="btn sm dark" id="csv">엑셀 내려받기</button></h2>' + s.programs.filter(function (p) { return p.active; }).map(function (p) {
-            return '<div class="hb"><span title="' + esc(pLabel(p)) + (p.repeat ? ' · 누적 ' + p.checks + '회' : '') + '">' + esc(pLabel(p)) + '</span><div class="tr"><div style="width:' + Math.round(p.count / maxP * 100) + '%"></div></div><em>' + p.count + '</em></div>';
-          }).join('') + '</div>' +
-          '<div class="card"><div class="draw"><p>추첨 대상(' + esc(t.drawRule) + ') ' + fmt(t.completers) + '명 중 아직 안 뽑힌 ' + fmt(pool) + '명에서 추첨</p>' +
+          }).join('') : '<p class="muted">아직 기록이 없어요.</p>') +
+          (/mock=1/.test(location.search) ? '<div class="gph"><h2>단체 순위 <small>참여율 · 단체 점수 합계</small></h2><p class="muted">1월에 단체 명단을 받으면 이 자리에 구역 순위와 같은 모양으로 나와요. 명단을 받기 전에는 이 칸이 보이지 않아요.</p></div>' : '') +
+'</div>' +
+          '<div class="card"><h2>행사별 인원</h2>' + s.programs.filter(function (p) { return p.active; }).map(function (p) {
+            return '<div class="hb hb2"><span title="' + esc(pLabel(p)) + (p.repeat ? ' · 누적 ' + p.checks + '회' : '') + '">' + esc(pLabel(p)) + '</span><div class="tr"><div style="width:' + Math.round(p.count / maxP * 100) + '%"></div></div><em>' + p.count + '</em></div>';
+          }).join('') +
+          '<div class="drawbox">' + '<div class="draw"><p>추첨 대상(' + esc(t.drawRule) + ') ' + fmt(t.completers) + '명 중 아직 안 뽑힌 ' + fmt(pool) + '명에서 추첨</p>' +
           '<div class="w" id="wname">' + (drawMsg || '&nbsp;') + '</div>' +
           '<select id="lbl">' + labels.map(function (l) { return '<option' + (l === nextLabel ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select><br>' +
           '<button class="btn gold sm" id="draw" style="margin-top:12px;padding:12px 22px;font-size:15px">추첨하기</button></div>' +
           '<div style="margin-top:12px">' + (s.draws.length ? s.draws.map(function (d) {
             return '<div class="it"><b>' + esc(d.label) + ' · ' + esc(d.name) + '</b><span class="muted">' + esc(d.zone) + '</span></div>';
-          }).join('') : '<p class="muted">아직 추첨 전이에요.</p>') + '</div></div>' +
+          }).join('') : '<p class="muted">아직 추첨 전이에요.</p>') + '</div>' + '</div></div>' +
           '</div>';
         var more = document.getElementById('more');
         if (more) more.onclick = function () { showAll = !showAll; render(); };
@@ -909,7 +924,7 @@
     function render(b) {
       var progs = PD.sortPrograms(b.programs.filter(function (p) { return p.active; })).map(function (p) { return { id: p.id, name: p.name, points: p.points, date: p.date, repeat: p.repeat, required: p.required, note: p.note, coupon: p.coupon, couponText: p.couponText }; });
       var st = b.settings;
-      $app.innerHTML = '<div class="wrap xl admin"><div class="top"><small>관리자</small><h1>' + esc(st.eventName) + ' 설정</h1><a class="back" href="#/">처음</a></div><div class="body">' + demoNote() +
+      $app.innerHTML = '<div class="wrap xl admin"><div class="top"><small>관리자</small><h1>' + esc(st.eventName) + ' 설정</h1><a class="back" href="#/">처음</a></div><div class="body">' + demoNote() + myBar() +
         '<div class="card fixcard"><h2>자료 고치기 · 지우기 · 복원</h2><p class="muted">신자 정보, 출석 기록, 추첨 기록을 고치거나 지우고, 휴지통에서 되돌려요.</p><a class="btn" href="#/fix">자료 고치기 열기</a></div>' +
         '<div class="card"><h2>행사 정보</h2><label class="l">행사 이름</label><input class="inp" id="ev" value="' + esc(st.eventName) + '">' +
         '<label class="l">본당 이름</label><input class="inp" id="pa" value="' + esc(st.parishName) + '" placeholder="예: ○○본당">' +

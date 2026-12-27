@@ -90,7 +90,13 @@ service cloud.firestore {
     // 공개 설정(행사 이름·기간·프로그램·점수·구역). 누구나 읽기, 관리자만 쓰기.
     match /pub/config {
       allow read: if true;
-      allow write: if isAdmin();
+      // 행사 잠그기(lock): 잠그기(더하기)는 관리자, 풀기·빼기는 관리자+보안 번호
+      allow write: if isAdmin() && (lockKeep() || secOk());
+    }
+    function lockKeep() {
+      let o = resource == null ? {} : resource.data.get('lock', {});
+      let n = request.resource.data.get('lock', {});
+      return n.keys().hasAll(o.keys()) && n.values().hasOnly([true]);
     }
     // 순위 요약(이름 없이 번호·점수만). 현황판이 1분마다 새로 씀. 봉사자만 읽기(QR 켜면 참여자도).
     match /pub/rank {
@@ -180,7 +186,8 @@ service cloud.firestore {
     }
     // 관리자 자료 고치기·지우기·복원: fx 칸에 지금 시각을 같이 써야 함(출석 찍기와 구분 → 관리자 폰도 중복 출석은 막힘)
     function adminFix() {
-      return request.resource.data.get('fx', null) == request.time && isAdmin();
+      return request.resource.data.get('fx', null) == request.time && isAdmin()
+        && (cfg().get('lock', {}).size() == 0 || secOk());   // 잠근 행사가 있으면 출석 고치기는 보안 번호까지
     }
     function addOkC(c, staffOk, selfAllowed) {
       let d = request.resource.data;
@@ -194,6 +201,7 @@ service cloud.firestore {
         && keyOk(c, k, v)
         && inPeriodC(c)
         && c.active.get(v.g, false) == true
+        && c.get('lock', {}).get(v.g, false) != true
         && ((staffOk && v.b in ['봉사자 바코드', '이름 찾기', '번호 입력'])
             || (selfAllowed && selfOk(d, v)));
     }
@@ -218,7 +226,8 @@ service cloud.firestore {
       let k = d.last;
       return staffOk && k is string
         && d.diff(resource.data).affectedKeys().hasOnly([k, 'last'])
-        && (k in resource.data) && !(k in d);
+        && (k in resource.data) && !(k in d)
+        && cfg().get('lock', {}).get(k.split('__')[1], false) != true;
     }
   }
 }

@@ -1,0 +1,63 @@
+// 행사 잠그기: 대림특강 다음 행사 자동 잠금(보안 번호 정한 뒤), 봉사자 화면 🔒·찍기·취소·직접 쓰기 막힘, 풀기는 보안 번호
+const {chromium}=require('playwright');
+setTimeout(()=>{console.log('TIMEOUT');process.exit(2)},170000).unref();
+const U='http://localhost:8766/index.html', OUT=process.argv[2]||'/tmp/lock';
+let LAST=null;const ok=(c,m)=>{ console.log((c?'ok  ':'FAIL')+' '+m+(c||!LAST?'':' :: '+JSON.stringify(LAST))); if(!c) process.exitCode=1; };
+const G={code:'246810',pin:'1357'}, S={code:'246810'};
+(async()=>{const br=await chromium.launch();
+const page=async(vp)=>{const p=await (await br.newContext({viewport:vp||{width:1366,height:900}})).newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));return p;};
+const callOn=(P)=>(a,r)=>P.evaluate(([a,r])=>FBAPI.call(a,r).then(x=>({ok:1,x}),e=>({ok:0,e:e.message,sec:!!e.needSec})),[a,r]).then(x=>{LAST=x.ok?null:x;return x;});
+const A=await page(); const call=callOn(A);
+await A.goto(U+'#/setup');await A.waitForTimeout(1500);await A.fill('#c1','246810');await A.fill('#c2','1357');await A.click('#ok');await A.waitForTimeout(5000);
+await call('boot',G);
+await A.evaluate(()=>{localStorage.setItem('pd_code',JSON.stringify('246810'));localStorage.setItem('pd_pin',JSON.stringify('1357'))});
+await A.goto(U+'#/admin');await A.reload();await A.waitForSelector('#lockCard h2',{timeout:15000});await A.waitForTimeout(1500);
+let t=await A.innerText('#lockCard'); ok(/보안 번호를 먼저/.test(t)&&await A.$eval('#saveL',e=>e.disabled),'no 보안 번호: warning + save disabled');
+await (await A.$('#lockCard')).screenshot({path:OUT+'/admin_lockcard_nosec.png'});
+let r=await call('setSec',Object.assign({newSec:'908172'},G)); ok(r.ok,'setSec');
+const rows=[];for(let i=0;i<5;i++) rows.push({id:String(2026000000100+i),name:'신자'+i,zone:'1구역'});
+r=await call('saveRoster',Object.assign({rows},G)); ok(r.ok,'roster');
+r=await call('savePrograms',Object.assign({programs:[{name:'기념음악회',points:30,date:'2027-10-16'},{name:'대림특강',points:30,date:'2027-12-02'},{name:'기념음악회 본당 출연자',points:10},{name:'성서 40주간 신청자',points:10},{name:'WYD 홈스테이(개별)',points:40}]},G));
+const P={}; (await call('boot',S)).x.programs.filter(p=>p.active).forEach(p=>P[p.name]=p.id);
+r=await call('boot',S); ok(r.x.programs.every(p=>!p.locked),'nothing locked before admin screen');
+r=await call('check',Object.assign({pid:P['성서 40주간 신청자'],personId:'2026000000101',method:'봉사자 바코드'},S)); ok(r.ok,'before lock: record on 성서 40주간');
+await A.goto(U+'#/');await A.goto(U+'#/admin');await A.reload();await A.waitForSelector('#lockCard h2',{timeout:15000});await A.waitForTimeout(4000);
+t=await A.innerText('#lockCard'); console.log('CARD:',t.split('\n').slice(0,4).join(' | '));
+r=await call('boot',S); const L=r.x.programs.filter(p=>p.locked).map(p=>p.name);
+ok(JSON.stringify(L.sort())===JSON.stringify(['WYD 홈스테이(개별)','기념음악회 본당 출연자','성서 40주간 신청자'].sort()),'auto-locked 3 after 대림특강: '+L.join(','));
+await A.$eval('#lockCard',e=>e.scrollIntoView()); await A.waitForTimeout(300); await (await A.$('#lockCard')).screenshot({path:OUT+'/admin_lockcard.png'});
+const V=await page(); const vc=callOn(V); await V.goto(U+'#/');await V.waitForTimeout(1500);
+r=await vc('boot',S);
+r=await vc('check',Object.assign({pid:P['WYD 홈스테이(개별)'],personId:'2026000000103',method:'봉사자 바코드'},S)); ok(!r.ok&&/잠겨/.test(r.e),'staff check on locked refused: '+r.e);
+r=await vc('check',Object.assign({pid:P['대림특강'],personId:'2026000000103',method:'봉사자 바코드'},S)); ok(r.ok,'staff check on 대림특강 still ok');
+r=await vc('cancel',Object.assign({pid:P['성서 40주간 신청자'],personId:'2026000000101'},S)); ok(!r.ok&&/잠겨/.test(r.e),'staff cancel on locked refused');
+// 화면을 거치지 않고 직접 쓰기(보안 규칙)
+const raw=(pid,person,del)=>V.evaluate(([pid,person,del])=>{const {F,db}=window.__PDFB;let h=0;for(const c of person)h=(h*31+c.charCodeAt(0))>>>0;const sh='s'+(h%64);const k=person+'__'+pid;const b=F.writeBatch(db);
+  if(del) b.update(F.doc(db,'sc/'+sh),new F.FieldPath(k),F.deleteField(),'last',k); else b.update(F.doc(db,'sc/'+sh),new F.FieldPath(k),{p:person,g:pid,t:F.serverTimestamp(),b:'봉사자 바코드'},'last',k);
+  return b.commit().then(()=>'written',e=>'denied:'+e.code);},[pid,person,del]);
+ok((await raw(P['기념음악회'],'2026000000104'))==='written','raw write unlocked program allowed (control)');
+ok(/denied/.test(await raw(P['성서 40주간 신청자'],'2026000000104')),'raw write locked program denied');
+ok(/denied/.test(await raw(P['성서 40주간 신청자'],'2026000000101',true)),'raw delete on locked program denied');
+// 봉사자 찍기 화면
+await V.evaluate(()=>{localStorage.setItem('pd_code',JSON.stringify('246810'))});
+await V.goto(U+'#/scan');await V.reload();await V.waitForSelector('.pradio',{timeout:15000});await V.waitForTimeout(1500);
+const lk=await V.$$eval('.pradio button.lk',bs=>bs.map(b=>b.disabled+':'+b.innerText.replace(/\n/g,' ')));
+ok(lk.length===3&&lk.every(x=>x.startsWith('true')),'scan PC: 3 locked disabled '+lk.join(' / '));
+await V.click('.pradio button.lk',{force:true}).catch(()=>{}); await V.waitForTimeout(300);
+ok(!(await V.$eval('.pradio button.lk',b=>b.classList.contains('on'))),'locked not selectable');
+await V.screenshot({path:OUT+'/scan_pc.png'});
+const M=await page({width:390,height:844}); await M.goto(U+'#/');await M.evaluate(()=>{localStorage.setItem('pd_code',JSON.stringify('246810'))});
+await M.goto(U+'#/scan');await M.reload();await M.waitForSelector('#pbtn',{timeout:15000});await M.waitForTimeout(1200);await M.click('#pbtn');await M.waitForTimeout(600);
+await M.screenshot({path:OUT+'/scan_phone.png'});
+// 다른 관리자 기기(보안 번호 안 넣음): 더 잠그기는 되고, 풀기는 보안 번호 필요
+const B=await page(); const bc=callOn(B); await B.goto(U+'#/');await B.waitForTimeout(1500); await bc('boot',G);
+r=await bc('saveLocks',Object.assign({lock:{[P['성서 40주간 신청자']]:true,[P['WYD 홈스테이(개별)']]:true,[P['기념음악회 본당 출연자']]:true,[P['기념음악회']]:true}},G)); ok(r.ok,'add lock without 보안 번호 ok');
+r=await bc('saveLocks',Object.assign({lock:{[P['성서 40주간 신청자']]:true}},G)); ok(!r.ok&&r.sec,'unlock without 보안 번호 → needSec');
+r=await bc('addAtt',Object.assign({personId:'2026000000100',pid:P['WYD 홈스테이(개별)'],date:'2027-12-20'},G)); ok(!r.ok&&r.sec,'admin addAtt while locks exist w/o 보안 번호 → needSec: '+r.e);
+r=await bc('unlockSec',Object.assign({sec:'908172'},G)); ok(r.ok,'unlockSec');
+r=await bc('addAtt',Object.assign({personId:'2026000000100',pid:P['WYD 홈스테이(개별)'],date:'2027-12-20'},G)); ok(r.ok,'admin addAtt on locked with 보안 번호 ok');
+r=await bc('saveLocks',Object.assign({lock:{[P['성서 40주간 신청자']]:true,[P['WYD 홈스테이(개별)']]:true,[P['기념음악회 본당 출연자']]:true}},G)); ok(r.ok,'unlock 기념음악회 with 보안 번호 ok');
+// 화면에서 풀기(보안 번호 창)
+r=await vc('boot',S); const recs=await bc('records',G); ok(r.ok,'boot ok');
+const all=await call('stats',G); ok(all.ok,'stats ok');
+console.log('errs',A.errs,V.errs,M.errs,B.errs); await br.close();})();

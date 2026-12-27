@@ -33,5 +33,5 @@ await N.goto(U+'#/my');await N.waitForTimeout(2000); ok(!(await N.innerText('bod
 await A.evaluate(()=>{localStorage.setItem('pd_code',JSON.stringify('246810'));localStorage.setItem('pd_pin',JSON.stringify('1357'))});
 await A.goto(U+'#/admin');await A.reload();await A.waitForTimeout(4500); t=await A.innerText('body');
 ok(!t.includes('청년 나이 기준')&&!t.includes('내 점수')&&!t.includes('나가기'),'admin: no age card, no my, no logout');
-await S.evaluate(()=>localStorage.setItem('pd_code',JSON.stringify('246810')));await S.goto(U+'#/board');await S.waitForTimeout(3500); t=await S.innerText('body'); ok(t.includes('개인별 집계 보기')&&t.includes('행사별 인원')&&!t.includes('단체 순위'),'board ok, no group placeholder: '+t.slice(0,300).replace(/\n/g,' / '));
+await S.evaluate(()=>localStorage.setItem('pd_code',JSON.stringify('246810')));await S.goto(U+'#/board');await S.waitForTimeout(3500); t=await S.innerText('body'); ok(t.includes('개인별 집계 보기')&&t.includes('행사별 인원')&&/단체 순위[\s\S]*1월에 단체 명단/.test(t),'board ok, group placeholder: '+t.slice(0,300).replace(/\n/g,' / '));
 console.log('errs',A.errs,S.errs,N.errs);await b.close()})();

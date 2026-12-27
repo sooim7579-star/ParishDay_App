@@ -24,7 +24,8 @@ ok(/3명/.test(t)&&/보이는 분 2명/.test(t)&&/출석 기록이 있는 분 1�
 await A.screenshot({path:'/tmp/hide/preview.png'});
 await A.click('#bhide');await A.waitForTimeout(4000);
 r=await call('boot',G); ok(r.x.roster.length===3,'3 visible after hide: '+r.x.roster.length);
-r=await call('stats',{code:'246810'}); ok(r.ok&&r.x.totals.totalChecks===1,'attendance kept: '+(r.x&&r.x.totals.totalChecks));
+r=await call('records',{code:'246810',pin:'1357'}); ok(r.ok&&r.x.attendance.length===1,'attendance record kept: '+(r.x&&r.x.attendance.length));
+r=await call('stats',{code:'246810'}); ok(r.ok&&r.x.totals.totalChecks===0,'hidden person not counted in stats');
 const S=await (await b.newContext()).newPage();await S.goto(U+'#/');await S.waitForTimeout(1000);
 const cs=(a,q)=>S.evaluate(([a,q])=>FBAPI.call(a,q).then(x=>({ok:1,x}),e=>({ok:0,e:e.message})),[a,q]);
 await cs('boot',{code:'246810'}); r=await cs('check',{code:'246810',pid:P[0].id,personId:'2026000000102',method:'스캐너'}); ok(!r.ok,'hidden person scan refused: '+r.e);

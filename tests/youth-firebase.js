@@ -8,7 +8,7 @@ await A.goto(U+'#/setup');await A.waitForTimeout(1000);await A.fill('#c1','24681
 const call=(p,api,a,r)=>p.evaluate(([api,a,r])=>window[api].call(a,r).then(x=>({ok:1,x}),e=>({ok:0,e:e.message})),[api,a,r]);
 const G={code:'246810',pin:'1357'};
 const rows=Array.from({length:30},(_,i)=>({id:String(1000+i),name:'사람'+i,zone:((i%3)+1)+'구역'}));
-let r=await call(A,'FBAPI','saveRoster',Object.assign({rows},G)); ok(r.ok,'roster');
+await call(A,'FBAPI','setSec',Object.assign({newSec:'908172'},G)); let r=await call(A,'FBAPI','saveRoster',Object.assign({rows},G)); ok(r.ok,'roster');
 r=await call(A,'FBAPI_Y','boot',G); ok(!r.ok && /청년/.test(r.e),'youth not ready: '+r.e);
 r=await call(A,'FBAPI','setYouthCode',Object.assign({youthCode:'246810'},G)); ok(!r.ok,'ycode same as code rejected');
 r=await call(A,'FBAPI','setYouthCode',Object.assign({youthCode:'1357'},G)); ok(!r.ok,'ycode bad');

@@ -18,6 +18,12 @@ r=await call('saveRoster',Object.assign({rows},G)); ok(r.ok,'roster');
 r=await call('hideMany',Object.assign({people:[{id:'2026000000104'}],why:'시험'},G)); ok(r.ok&&r.x.changed===1,'hide one');
 r=await call('savePrograms',Object.assign({programs:[{name:'사순 특강',points:10,date:TODAY},{name:'기념음악회(쁠레나 앙상블)',points:30,date:OTHER},{name:'WYD 홈스테이(개별)',points:40}]},G)); ok(r.ok,'programs');
 r=await call('saveSettings',Object.assign({settings:{qrOn:true}},G)); ok(r.ok,'qr on');
+// day 맵 없으면(관리자 화면 열기 전) 준비 중 안내
+{const tk=(await call('boot',G)).x.programs.find(p=>p.name==='WYD 홈스테이(개별)').token;
+ await A.evaluate(()=>{const {F,db}=window.__PDFB;return F.setDoc(F.doc(db,'pub/config'),{day:F.deleteField()},{merge:true})});
+ const X=await page(); const xc=callOn(X); await X.goto(U+'#/me');await X.waitForTimeout(1500);
+ let q=await xc('publicProgram',{token:tk}); ok(q.ok&&q.x.ready===false,'no day map → ready false');
+ q=await xc('self',{token:tk,personId:'2026000000101',name:'이요셉'}); ok(!q.ok&&/준비/.test(q.e),'no day map → self says preparing'); await X.close();}
 r=await call('boot',G); const P={},T={}; r.x.programs.filter(p=>p.active).forEach(p=>{P[p.name]=p.id;T[p.name]=p.token;});
 ok(Object.values(T).every(Boolean),'tokens '+JSON.stringify(T));
 const cfg=await A.evaluate(()=>{const {F,db}=window.__PDFB;return F.getDoc(F.doc(db,'pub/config')).then(s=>s.data().day)});

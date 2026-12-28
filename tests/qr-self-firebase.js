@@ -65,6 +65,12 @@ r=await bc('phoneWipe',G); ok(r.ok&&r.x.removed===1,'wipe'); r=await bc('phoneLi
 await M.evaluate(()=>localStorage.removeItem('pd_me'));
 await M.goto(U+'#/me?p='+T['사순 특강']);await M.reload();await M.waitForTimeout(3500);
 await M.screenshot({path:OUT+'/form_390.png',fullPage:true}); ok(await M.$('#pname')!==null,'form shown for new phone');
+await M.setInputFiles('#ph',OUT+'/tag.png'); await M.waitForTimeout(2500); ok(await M.isVisible('#okid'),'name tag photo read');
+await M.fill('#pname','김마리아'); await M.click('#go'); await M.waitForTimeout(900);
+ok(await M.isVisible('#askph')&&(await M.innerText('#go'))==='번호 없이 출석하기','no phone → asked once'); await M.evaluate(()=>document.querySelector('.qa-more').open=true); await M.screenshot({path:OUT+'/form_ask_390.png',fullPage:true});
+await M.fill('#pphone','010-2222-3333'); await M.click('#go'); await M.waitForTimeout(600); ok(!(await M.$('.qa-who')),'phone without consent → not sent');
+await M.click('.qa-ck'); await M.click('#go'); await M.waitForTimeout(4000); ok(/김마리아/.test(await M.innerText('.qa')),'consent + phone → attendance screen');
+r=await bc('phoneList',G); ok(r.ok&&r.x.phones.length===1&&r.x.phones[0].phone==='01022223333','phone saved via screen');
 await M.evaluate(()=>localStorage.setItem('pd_me',JSON.stringify({id:'2026000000100',name:'김마리아'})));
 await M.reload();await M.waitForTimeout(3500); let tx=await M.innerText('.qa'); ok(/이미 출석했어요/.test(tx)&&!/점/.test(tx.replace(/점점/,'')),'already screen, no points'); await M.screenshot({path:OUT+'/already_390.png'});
 await M.evaluate(()=>localStorage.setItem('pd_me',JSON.stringify({id:'2026000000101',name:'이요셉'})));

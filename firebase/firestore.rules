@@ -174,6 +174,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 신자 연락처(교적 연락처 고치기용, 12/28): QR 처음 본인 확인 때 동의(ok)한 분만. 개인번호+이름이 명단과 맞아야 써짐.
+    // 읽기·지우기는 관리자 + 보안 번호(30분)만. 신자·봉사자 기기는 못 읽음.
+    match /ph/{pid} {
+      allow read, delete: if isAdmin() && secOk();
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['t', 'at', 'lh', 'ok'])
+        && request.resource.data.ok == true
+        && request.resource.data.at == request.time
+        && request.resource.data.t is string && request.resource.data.t.matches('01[0-9]{8,9}')
+        && get(/databases/$(database)/documents/priv/roster).data.people[pid].h == request.resource.data.lh
+        && !('x' in get(/databases/$(database)/documents/priv/roster).data.people[pid]);
+    }
+
     // 경품 추첨 결과
     match /draws/{id} {
       allow read: if isStaff();

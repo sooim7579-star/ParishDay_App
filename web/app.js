@@ -596,6 +596,7 @@
   // ---------- 참여자: 프로그램 QR (12/28 새 화면) ----------
   // 처음 한 번: 내 이름표 바코드를 폰으로 찍고 이름을 넣음 → 이 폰이 기억. 다음부터는 QR만 찍으면 '출석 완료'.
   // 점수·순위는 보여 주지 않음. 날짜 있는 행사는 그 날에만(보안 규칙도 같은 검사).
+  var PHONE_KEEP = '교적 정리가 끝나면 이 앱에서는 지워요.';
   function viewMe(params) {
     var tok = params.p || '';
     function korDate(d) { if (!d) return ''; var m = d.split('-').map(Number), w = new Date(Date.UTC(m[0], m[1] - 1, m[2])).getUTCDay(); return m[1] + '월 ' + m[2] + '일 (' + '일월화수목금토'.charAt(w) + ')'; }
@@ -627,8 +628,12 @@
       page(info, (msg ? '<div class="qa-msg">' + esc(msg) + '</div>' : '') +
         '<div class="qa-sc"><div class="qa-sn"><i>1</i>내 이름표를 찍어요</div><div class="qa-vf" id="vf"></div><div class="qa-ok" id="okid" hidden>✓ 이름표를 읽었어요</div>' +
         '<label class="qa-photo" id="phl" hidden>카메라가 안 켜지면 <u>이름표 사진 찍기</u><input type="file" accept="image/*" capture="environment" id="ph" hidden></label></div>' +
-        '<div class="qa-sc"><div class="qa-sn"><i>2</i>이름을 넣어요</div><input class="qa-in" id="pname" autocomplete="name" placeholder="이름">' +
-        '<button class="qa-go" id="go" disabled>출석하기</button></div>' +
+        '<div class="qa-sc"><div class="qa-sn"><i>2</i>이름을 넣어요</div><input class="qa-in" id="pname" autocomplete="name" placeholder="이름"></div>' +
+        '<div class="qa-sc"><div class="qa-sn"><i>3</i>연락처가 바뀌셨나요?</div><div class="qa-ps"><span>넣고 싶을 때만 넣어 주세요.</span><br>남겨 주시면 성당 교적의 연락처를 새로 고쳐 드릴게요.</div>' +
+        '<input class="qa-in" id="pphone" type="tel" inputmode="tel" autocomplete="tel" placeholder="휴대폰 번호">' +
+        '<label class="qa-ck"><input type="checkbox" id="pok"><i></i><span>네, 제 연락처를 교적에 고쳐 주세요<small>개인정보 수집·이용 동의</small></span></label>' +
+        '<details class="qa-more"><summary>어디에 쓰나요?</summary><div class="qa-det"><div><b>받는 것</b><span>휴대폰 번호</span></div><div><b>쓰는 곳</b><span>교적 연락처를 고치는 데만 쓰고, 다른 곳에는 알리지 않아요.</span></div><div><b>보관</b><span>' + PHONE_KEEP + '</span></div><div><b>선택</b><span>원하지 않으시면 비워 두셔도 돼요. 출석은 그대로 돼요.</span></div></div></details></div>' +
+        '<button class="qa-go" id="go" disabled>출석하기</button>' +
         '<div class="qa-tip">이름표가 없으면<br>봉사자에게 말씀해 주세요.</div>');
       var vf = document.getElementById('vf'), okid = document.getElementById('okid'), go = document.getElementById('go'), nmI = document.getElementById('pname');
       function upd() { go.disabled = !(pid && nmI.value.trim()); }
@@ -646,9 +651,14 @@
       };
       go.onclick = function () {
         var nm = nmI.value.trim(); if (!pid || !nm) return;
+        var ph = document.getElementById('pphone').value.replace(/\D/g, ''), okc = document.getElementById('pok').checked;
+        if (ph && !okc) return toast('bad', '동의 칸을 눌러 주세요', '연락처 없이 출석하시려면 번호 칸을 비워 주세요');
+        if (ph && !/^01\d{8,9}$/.test(ph)) return toast('bad', '휴대폰 번호를 확인해 주세요', '예: 010-1234-5678');
         go.disabled = true; go.textContent = '확인하는 중…';
         api('verifyMe', { personId: pid, name: nm }).then(function () {
-          LS.set('me', { id: pid, name: nm }); submit(pid, nm, info);
+          LS.set('me', { id: pid, name: nm });
+          var p = ph && okc ? api('savePhone', { personId: pid, name: nm, phone: ph, consent: true }).catch(function () { toast('bad', '연락처는 저장하지 못했어요', '출석은 그대로 해 드릴게요'); }) : Promise.resolve();
+          return p.then(function () { submit(pid, nm, info); });
         }, function (e) { go.disabled = false; go.textContent = '출석하기'; toast('bad', '확인이 안 돼요', e.message); });
       };
     }
@@ -987,6 +997,8 @@
         '<div class="note">엑셀(.xlsx)이나 CSV 파일을 올리면 <b>새 신자는 더해지고, 같은 번호는 엑셀 내용으로 고쳐져요.</b> 엑셀에 없는 기존 신자는 지워지지 않고 그대로 남아요. 명단을 올리려면 보안 번호가 한 번 더 필요해요. 첫 줄에 <b>개인번호 · 이름 · 구역</b> 제목이 있으면 자동으로 찾아요.</div>' +
         '<input type="file" id="file" accept=".xlsx,.xls,.csv" class="inp"><div id="preview"></div></div>' +
 
+        (TRACK || DEMO ? '' : '<div class="card no-y" id="phoneCard"><h2>신자 연락처 <small>교적 고치기용</small></h2><div class="note">QR 출석 처음 본인 확인 때 <b>동의하고 남긴 휴대폰 번호</b>예요. 관리자 + 보안 번호로만 볼 수 있어요. 교적에 옮긴 뒤에는 <b>모두 지우기</b>를 눌러 주세요(신자분들께 그렇게 안내돼 있어요).</div>' +
+          '<button class="btn dark" id="phDl">연락처 엑셀 내려받기</button> <button class="btn ghost" id="phWipe">모두 지우기</button><div id="phRes"></div></div>') +
         '<div class="card no-y"><h2>행사 코드 · 관리자 비밀번호 바꾸기</h2><div class="note">바꿀 것만 넣으세요. 빈 칸은 지금 값 그대로예요(지금 값은 보안상 볼 수 없어요). 코드를 바꾸면 봉사자 기기도 새 코드를 넣어야 해요.</div>' +
         '<div class="row"><div><label class="l">새 행사 코드 (숫자 6자리)</label><input class="inp" id="nc" inputmode="numeric" maxlength="6" autocomplete="off"></div><div><label class="l">새 관리자 비밀번호 (숫자 4~8자리)</label><input class="inp" id="np" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div></div>' +
         '<button class="btn dark" id="saveK">바꾸기</button><div id="kres"></div></div>' +
@@ -1076,6 +1088,35 @@
             resultBox('secres', true, '성공: 보안 번호를 ' + (st.secSet ? '바꿨어요' : '정했어요'), '다른 관리자들에게도 알려 주세요.', { sec: n1 });
             st.secSet = true; if (document.getElementById('lockCard')) lockCard(b, st);
           }).catch(function (e) { btn.disabled = false; resultBox('secres', false, '실패: 저장 안 됐어요', e.message); });
+        };
+      }
+      if (document.getElementById('phDl')) {
+        var PHWHY = '신자 연락처를 보려면 관리자들끼리 정한 보안 번호가 한 번 더 필요해요.';
+        document.getElementById('phDl').onclick = function () {
+          var btn = this; btn.disabled = true;
+          withSec(function () { return api('phoneList', codeReq()); }, PHWHY).then(function (r) {
+            return Promise.all([ensureBoot(), loadScript('vendor/exceljs.min.js')]).then(function (xs) {
+              var byId = {}; xs[0].roster.forEach(function (p) { byId[p.id] = p; });
+              var wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet('연락처');
+              ws.columns = [{ header: '개인번호', width: 18 }, { header: '이름', width: 14 }, { header: '구역', width: 10 }, { header: '반', width: 8 }, { header: '휴대폰', width: 16 }, { header: '남긴 날', width: 13 }];
+              ws.getRow(1).font = { bold: true };
+              r.phones.sort(function (a, b) { return a.at < b.at ? 1 : -1; }).forEach(function (x) {
+                var p = byId[x.id] || {}, t = x.phone;
+                ws.addRow([x.id, p.name || '', p.zone || '', p.ban || '', t.length === 11 ? t.slice(0, 3) + '-' + t.slice(3, 7) + '-' + t.slice(7) : t.slice(0, 3) + '-' + t.slice(3, 6) + '-' + t.slice(6), x.at]);
+              });
+              ws.getColumn(1).numFmt = '@';
+              return wb.xlsx.writeBuffer().then(function (buf) {
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+                a.download = '50주년_신자연락처_' + (xs[0].today || '') + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
+                resultBox('phRes', true, r.phones.length + '명', '엑셀을 내려받았어요.');
+              });
+            });
+          }).catch(function (e) { resultBox('phRes', false, '실패', e.message); }).then(function () { btn.disabled = false; });
+        };
+        document.getElementById('phWipe').onclick = function () {
+          if (!confirm('남긴 연락처를 모두 지울까요? 교적에 옮긴 뒤에 눌러 주세요. 지우면 되돌릴 수 없어요.')) return;
+          withSec(function () { return api('phoneWipe', codeReq()); }, PHWHY).then(function (r) { resultBox('phRes', true, r.removed + '명 지움', '남긴 연락처를 모두 지웠어요.'); }).catch(function (e) { resultBox('phRes', false, '실패', e.message); });
         };
       }
       document.getElementById('saveK').onclick = function () {

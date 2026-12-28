@@ -630,6 +630,24 @@ function makeFBAPI(Y) {
           throw e;
         });
       }
+      // 연락처 남기기(교적 연락처 고치기용, 동의한 분만). 명단과 맞아야 보안 규칙이 받아 줌
+      if (a === 'savePhone') {
+        var fid = PD.personKey(req.personId), fnm = s(req.name), ft = s(req.phone).replace(/\D/g, '');
+        if (!req.consent) return Promise.reject(err('연락처를 남기시려면 동의 칸을 눌러 주세요.'));
+        if (!/^01\d{8,9}$/.test(ft)) return Promise.reject(err('휴대폰 번호를 다시 확인해 주세요. (예: 010-1234-5678)'));
+        return personHash(fid, fnm).then(function (h) {
+          return F.setDoc(MAIN('ph/' + fid), { t: ft, at: F.serverTimestamp(), lh: h, ok: true });
+        }).then(function () { return { ok: true }; });
+      }
+      // 관리자: 남긴 연락처 보기·모두 지우기(보안 번호 필요)
+      if (a === 'phoneList' || a === 'phoneWipe') {
+        return F.getDocs(F.collection(db, 'ph')).then(function (qs) {
+          var list = []; qs.forEach(function (d) { var v = d.data(); list.push({ id: d.id, phone: v.t, at: v.at && v.at.toDate ? kstDate(v.at.toDate()) : '' }); });
+          if (a === 'phoneList') return { phones: list };
+          var chunks = []; for (var i = 0; i < list.length; i += 400) chunks.push(list.slice(i, i + 400));
+          return chunks.reduce(function (pr, ch) { return pr.then(function () { var b = F.writeBatch(db); ch.forEach(function (x) { b.delete(MAIN('ph/' + x.id)); }); return b.commit(); }); }, Promise.resolve()).then(function () { return { removed: list.length }; });
+        }, function (e) { if (denied(e)) throw needSecErr(); throw e; });
+      }
       // 본인 QR 출석: 출석 기록은 읽지 않고 쓰기만(이미 있으면 보안 규칙이 막음 → 본인 확인이 맞으면 '이미 출석')
       if (a === 'self') {
         var id = PD.personKey(req.personId), nm = s(req.name), tok = s(req.token);

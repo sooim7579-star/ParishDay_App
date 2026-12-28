@@ -50,10 +50,21 @@ r=await vc('check',Object.assign({pid:P['사순 특강'],personId:'2026000000103
 r=await mc('self',{token:T['사순 특강'],personId:'2026000000103',name:'최베드로'}); ok(r.ok&&r.x.already,'staff-scanned person → QR says already');
 r=await call('stats',G); ok(r.ok,'stats ok'); const st=JSON.stringify(r.x||{}); 
 r=await call('records',G); ok(r.ok,'records ok'); const recs=(r.x.attendance||r.x.records||[]); console.log('records',recs.length, recs.map(a=>a.method).join(','));
+// 연락처
+r=await mc('savePhone',{personId:'2026000000100',name:'김마리아',phone:'010-1234-5678',consent:true}); ok(r.ok,'savePhone with consent');
+r=await mc('savePhone',{personId:'2026000000101',name:'이요셉',phone:'010-1234-5678',consent:false}); ok(!r.ok,'savePhone without consent refused');
+r=await mc('savePhone',{personId:'2026000000101',name:'박안나',phone:'01012345678',consent:true}); ok(!r.ok,'savePhone wrong name denied');
+r=await mc('savePhone',{personId:'2026000000104',name:'정루치아',phone:'01012345678',consent:true}); ok(!r.ok,'savePhone hidden denied');
+ok(/denied/.test(await rawGet('ph/2026000000100')),'public cannot read phone');
+const vRaw=await V.evaluate(()=>{const {F,db}=window.__PDFB;return F.getDoc(F.doc(db,'ph/2026000000100')).then(()=>'read',e=>'denied:'+e.code)}); ok(/denied/.test(vRaw),'staff cannot read phone');
+const B=await page(); const bc=callOn(B); await B.goto(U+'#/');await B.waitForTimeout(1500); await bc('boot',G);
+r=await B.evaluate(([G])=>FBAPI.call('phoneList',G).then(x=>'ok',e=>'err:'+!!e.needSec),[G]); ok(r==='err:true','admin without 보안 번호 → needSec');
+r=await bc('unlockSec',Object.assign({sec:'908172'},G)); r=await bc('phoneList',G); ok(r.ok&&r.x.phones.length===1&&r.x.phones[0].phone==='01012345678','admin+sec sees 1 phone');
+r=await bc('phoneWipe',G); ok(r.ok&&r.x.removed===1,'wipe'); r=await bc('phoneList',G); ok(r.ok&&r.x.phones.length===0,'empty after wipe');
 // 화면
 await M.evaluate(()=>localStorage.removeItem('pd_me'));
 await M.goto(U+'#/me?p='+T['사순 특강']);await M.reload();await M.waitForTimeout(3500);
-await M.screenshot({path:OUT+'/form_390.png'}); ok(await M.$('#pname')!==null,'form shown for new phone');
+await M.screenshot({path:OUT+'/form_390.png',fullPage:true}); ok(await M.$('#pname')!==null,'form shown for new phone');
 await M.evaluate(()=>localStorage.setItem('pd_me',JSON.stringify({id:'2026000000100',name:'김마리아'})));
 await M.reload();await M.waitForTimeout(3500); let tx=await M.innerText('.qa'); ok(/이미 출석했어요/.test(tx)&&!/점/.test(tx.replace(/점점/,'')),'already screen, no points'); await M.screenshot({path:OUT+'/already_390.png'});
 await M.evaluate(()=>localStorage.setItem('pd_me',JSON.stringify({id:'2026000000101',name:'이요셉'})));

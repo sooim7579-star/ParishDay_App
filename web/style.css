@@ -539,3 +539,16 @@ small{font-size:max(15px,.85em)}
   .qa-ic{width:100px;height:100px;font-size:54px;margin-bottom:10px}.qa-st h2{font-size:33px}.qa-who{font-size:40px}.qa-tip{font-size:20px}
   .qa-bd{padding:12px 14px 14px;gap:10px}.qa-sc{padding:12px 14px}.qa-sn{font-size:22px;margin-bottom:8px}.qa-vf{height:110px}.qa-in{font-size:24px;padding:10px 12px}.qa-go{padding:13px;font-size:25px}
 }
+.qa-ps{font-size:21px;color:#2b3550;font-weight:700;line-height:1.45;word-break:keep-all;margin-bottom:10px}
+.qa-ps span{color:#5b6478}
+.qa-ck{display:flex;gap:12px;align-items:flex-start;margin-top:12px;font-size:21px;font-weight:800;color:#13214a;line-height:1.4;word-break:keep-all;cursor:pointer}
+.qa-ck input{position:absolute;opacity:0;width:1px;height:1px}
+.qa-ck i{flex:none;width:34px;height:34px;border:3px solid #8a93a6;border-radius:9px;background:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;color:#fff;font-size:24px;margin-top:1px;box-sizing:border-box}
+.qa-ck input:checked+i{background:#12b981;border-color:#12b981}
+.qa-ck input:checked+i:after{content:"✓"}
+.qa-ck input:focus-visible+i{outline:3px solid #1d4fa8;outline-offset:2px}
+.qa-ck small{display:block;font-size:17px;color:#5b6478;font-weight:700}
+.qa-more{margin-top:12px}
+.qa-more summary{font-size:20px;font-weight:800;color:#1d4fa8;cursor:pointer}
+.qa-det{margin-top:10px;background:#f3f6fb;border-radius:14px;padding:12px 14px;font-size:20px;color:#2b3550;font-weight:700;line-height:1.5;word-break:keep-all}
+.qa-det div{display:flex;gap:8px;margin:4px 0}.qa-det b{flex:none;color:#13214a;width:70px}

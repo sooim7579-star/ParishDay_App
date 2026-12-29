@@ -176,6 +176,19 @@ service cloud.firestore {
 
     // 신자 연락처(교적 연락처 고치기용, 12/28): QR 처음 본인 확인 때 동의(ok)한 분만. 개인번호+이름이 명단과 맞아야 써짐.
     // 읽기·지우기는 관리자 + 보안 번호(30분)만. 신자·봉사자 기기는 못 읽음.
+    // 이름·생년월일로 본인 찾기(12/29): 열쇠 = SHA256('fd|이름|생년월일8자리') → {p:[개인번호], s:[세례명]}.
+    // 생년월일은 저장하지 않음. 열쇠를 아는 분만 하나씩 읽음(목록 보기 금지). 쓰기는 관리자+보안 번호(명단 올릴 때)
+    match /fd/{k} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow write: if isAdmin() && secOk();
+    }
+    // 세례명(이름표로 확인한 분에게 보여 주기): 열쇠 = 명단 해시(개인번호|이름)를 아는 분만 하나씩 읽음
+    match /pn/{h} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow write: if isAdmin() && secOk();
+    }
     match /ph/{pid} {
       allow read, delete: if isAdmin() && secOk();
       allow create, update: if signedIn()

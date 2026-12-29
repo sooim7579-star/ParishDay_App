@@ -71,7 +71,7 @@ r=await bc('phoneWipe',G); ok(r.ok&&r.x.removed===1,'wipe'); r=await bc('phoneLi
 await M.evaluate(()=>localStorage.removeItem('pd_me'));
 await M.goto(U+'#/me?p='+T['사순 특강']);await M.reload();await M.waitForTimeout(3500);
 await M.screenshot({path:OUT+'/form_390.png',fullPage:true}); ok(await M.$('#pname')!==null,'form shown for new phone');
-await M.setInputFiles('#ph',OUT+'/tag.png'); await M.waitForTimeout(2500); ok(await M.isVisible('#okid'),'name tag photo read');
+await M.click('#sw');await M.waitForTimeout(800);await M.setInputFiles('#ph',OUT+'/tag.png'); await M.waitForTimeout(2500); ok(await M.isVisible('#okid'),'name tag photo read');
 await M.fill('#pname','김마리아'); await M.click('#go'); await M.waitForTimeout(900);
 ok(await M.isVisible('#askph')&&(await M.innerText('#go'))==='번호 없이 출석하기','no phone → asked once'); await M.evaluate(()=>document.querySelector('.qa-more').open=true); await M.screenshot({path:OUT+'/form_ask_390.png',fullPage:true});
 await M.fill('#pphone','010-2222-3333'); await M.click('#go'); await M.waitForTimeout(600); ok(!(await M.$('.qa-who')),'phone without consent → not sent');

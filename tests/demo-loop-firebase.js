@@ -1,3 +1,4 @@
+var CUR=null;
 // 내일 시연 순서를 실제와 같은 상태에서 여러 번(12/29 대표님 "몇백번이라도"). 결과는 한 줄씩 log.jsonl
 // node tests/demo-loop-firebase.js setup <옛명단.xlsx> <시험파일.xlsx> <out>
 // node tests/demo-loop-firebase.js run <from> <to> <시험파일.xlsx> <out>
@@ -14,7 +15,7 @@ const admin=async(A)=>{await A.goto(U+'#/admin');await A.reload();await A.waitFo
 const sec=async(A,wrong,steps)=>{let seen=false;for(let k=0;k<20;k++){await A.waitForTimeout(500);if(await A.isVisible('#secIn').catch(()=>false)){seen=true;break;}if(/성공: 명단|프로그램 저장됨|지웠어요|실패|안 됐어요/.test(await A.evaluate(()=>document.body.innerText)))break;}if(seen){if(wrong){await A.fill('#secIn','111111');await A.click('#secOk');await A.waitForTimeout(2500);const m=await A.innerText('#secRes').catch(()=>'');steps.push('틀린보안번호:'+(/맞지 않아요/.test(m)?'안내':'?'+m.slice(0,40)));await A.waitForTimeout(3500);}await A.fill('#secIn',SEC);await A.click('#secOk');steps.push('보안번호');}};
 const waitToast=async(A,re,ms)=>{for(let i=0;i<(ms||60);i++){const t=await A.evaluate(()=>{const e=document.getElementById('toast');return e&&!e.classList.contains('hidden')?e.innerText:'';});if(re.test(t))return t.match(re)[0];if(/실패|안 됨|안 됐어요/.test(t)){const m=t.match(/(실패[^\n]*\n?[^\n]*|저장 안 됨[^\n]*\n?[^\n]*|안 됐어요[^\n]*\n?[^\n]*)/);return 'ERR '+(m?m[0]:'');}await A.waitForTimeout(1000);}return 'TIMEOUT';};
 const upload=async(A,file,wrong,steps)=>{await admin(A);await A.setInputFiles('#file',file);await A.waitForSelector('#up',{timeout:20000});await A.click('#up');await sec(A,wrong,steps);const r=await waitToast(A,/성공: 명단 저장됨[^\n]*/,90);steps.push('올리기:'+r.slice(0,40));if(!/성공/.test(r)){steps.push('버튼:'+(await A.innerText('#up').catch(()=>'없음'))+' 보안창:'+(await A.isVisible('#secIn').catch(()=>false))+' 해시:'+(await A.evaluate(()=>location.hash)));await A.screenshot({path:OUT_+'/upfail_'+Date.now()+'.png'}).catch(()=>{});}return /성공/.test(r);};
-if(mode==='setup'){const [,,,OLD,TF,OUT]=process.argv;const A=await pg();const call=callOn(A);
+if(mode==='setup'){const [,,,OLD,TF,OUT]=process.argv;const A=await pg();CUR=A;const call=callOn(A);
  await A.goto(U+'#/setup');await A.waitForTimeout(1500);await A.fill('#c1','246810');await A.fill('#c2','1357');await A.click('#ok');await A.waitForTimeout(5000);
  await login(A);await admin(A);   // 처음 열면 50주년 14개 자동
  await call('boot',G);const r0=await call('setSec',Object.assign({newSec:SEC},G));console.log('setSec',r0.ok);
@@ -25,9 +26,9 @@ if(mode==='setup'){const [,,,OLD,TF,OUT]=process.argv;const A=await pg();const c
  await A.ctx.storageState({path:OUT+'/admin-state.json'});await br.close();return;}
 // run
 const [,,,FROM,TO,TF,OUT]=process.argv;OUT_=OUT;let shared=null;
-for(let i=+FROM;i<+TO;i++){const t0=Date.now();const steps=[];const v={fresh:i%2===0,wrong:i%3===0,order:i%4,today:i%5===0,input:i%6,net:['LTE','보통 3G','느린 3G'][i%3],back:i%7===0};let ok=false,why='';const pages=[];
+for(let i=+FROM;i<+TO;i++){const t0=Date.now();const steps=[];clearTimeout(global.WD);global.WD=setTimeout(async()=>{let w='';try{if(CUR){await CUR.screenshot({path:OUT+'/hang_'+i+'.png',fullPage:true});w=await CUR.evaluate(()=>location.hash+' '+document.body.innerText.replace(/\s+/g,' ').slice(0,200));}}catch(e){w='화면 못 읽음 '+e.message}fs.appendFileSync(OUT+'/log.jsonl',JSON.stringify({i,ok:false,why:'8분 넘게 멈춤 | '+w,v:{},errs:[],steps})+'\n');console.log(i,'FAIL 멈춤');process.exit(3);},480000);global.WD_I=i;const v={fresh:i%2===0,wrong:i%3===0,order:i%4,today:i%5===0,input:i%6,net:['LTE','보통 3G','느린 3G'][i%3],back:i%7===0};let ok=false,why='';const pages=[];
  try{
-  let A;if(v.fresh||!shared){A=await pg();await login(A);pages.push(A);}else A=shared;const call=callOn(A);
+  let A;CUR=null;if(v.fresh||!shared){A=await pg();await login(A);pages.push(A);}else A=shared;CUR=A;const call=callOn(A);
   if(v.fresh)await A.evaluate(()=>localStorage.removeItem('pd_secAt'));
   // 앞 회차가 실패해 남은 시연 행사·기록이 있으면 먼저 치움(시험 쪽 정리)
   {const rc=(await call('records',G)).x;const bb=(await call('boot',G)).x;const ds=bb.programs.filter(p=>p.name==='시연').map(p=>p.id);const keys=rc.attendance.filter(a=>ds.includes(a.pid)).map(a=>a.key);
@@ -67,12 +68,12 @@ for(let i=+FROM;i<+TO;i++){const t0=Date.now();const steps=[];const v={fresh:i%2
   await A.goto(U+'#/fix');await A.reload();await A.waitForSelector('#fp',{timeout:30000});await A.selectOption('#fp',demo.id);await A.waitForTimeout(500);await A.check('#all');await A.click('#delSel');await sec(A,false,steps);const dr=await waitToast(A,/출석 1건을 지웠어요/,40);steps.push('기록지움:'+dr.slice(0,20));if(!/지웠어요/.test(dr))throw new Error('기록 지우기 '+dr);
   // 시연 행사 빼기(관리자 프로그램)
   await admin(A);const names=await A.$$eval('#plist input.nm',x=>x.map(e=>e.value));const di=names.indexOf('시연');await A.click('#plist [data-x="'+di+'"]');await A.waitForTimeout(300);await A.click('#saveP');await sec(A,false,steps);const pr=await waitToast(A,/프로그램 저장됨/,40);steps.push('시연뺌:'+pr.slice(0,20));
-  const after=(await callOn(F2)('stats',G)).x;if((await call('boot',G)).x.programs.some(p=>p.active&&p.name==='시연'))throw new Error('시연 남음');if(after.totals.totalChecks!==base.totalChecks||after.totals.participants!==base.participants)throw new Error('통계 되돌아오지 않음 '+JSON.stringify(after.totals)+' vs '+JSON.stringify(base));
-  const b2=(await call('boot',G)).x;if(b2.programs.filter(p=>p.active).length!==14)throw new Error('행사 수 '+b2.programs.filter(p=>p.active).length);
+  steps.push('…새창통계');const after=(await callOn(F2)('stats',G)).x;steps.push('…boot');if((await call('boot',G)).x.programs.some(p=>p.active&&p.name==='시연'))throw new Error('시연 남음');if(after.totals.totalChecks!==base.totalChecks||after.totals.participants!==base.participants)throw new Error('통계 되돌아오지 않음 '+JSON.stringify(after.totals)+' vs '+JSON.stringify(base));
+  steps.push('…boot2');const b2=(await call('boot',G)).x;steps.push('…닫기');if(b2.programs.filter(p=>p.active).length!==14)throw new Error('행사 수 '+b2.programs.filter(p=>p.active).length);
   ok=true;if(!v.fresh)shared=A;else if(!shared)shared=A;
- }catch(e){why=String(e.message||e).slice(0,300);try{const P=pages[pages.length-1];if(P)await P.screenshot({path:OUT+'/fail_'+i+'.png',fullPage:true});}catch(_){}}
- const errs=pages.flatMap(p=>p.errs);for(const p of pages)if(p!==shared)await p.ctx.close().catch(()=>{});
+ }catch(e){why=String(e.message||e).slice(0,300);try{const P=pages[pages.length-1];if(P)await P.screenshot({path:OUT+'/fail_'+i+'.png',fullPage:true});if(CUR){await CUR.screenshot({path:OUT+'/fail_'+i+'_admin.png',fullPage:true});why+=' | 관리자창 '+(await CUR.evaluate(()=>location.hash+' code='+localStorage.getItem('pd_code')+' toast='+((document.getElementById('toast')||{}).innerText||'').replace(/\s+/g,' ').slice(0,80)));}}catch(_){}}
+ const errs=pages.flatMap(p=>p.errs);for(const p of pages)if(p!==shared)await Promise.race([p.ctx.close().catch(()=>{}),new Promise(r=>setTimeout(()=>{steps.push('창닫기20초넘음');r()},20000))]);
  fs.appendFileSync(OUT+'/log.jsonl',JSON.stringify({i,ok,why,v,errs,s:((Date.now()-t0)/1000).toFixed(0),steps})+'\n');console.log(i,ok?'ok':'FAIL',why.slice(0,150));
  if(!ok&&shared){await shared.ctx.close().catch(()=>{});shared=null;}
 }
-await br.close();})();
+clearTimeout(global.WD);await br.close();})();

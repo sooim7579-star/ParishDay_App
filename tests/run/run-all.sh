@@ -23,8 +23,10 @@ FB=${FB:-/tmp/fb/node_modules/.bin/firebase}
 export NODE_PATH="$WORK/node_modules:$(npm root -g)"
 export LANG=C.UTF-8
 # 시험 서버 켜기
-(cd "$WORK/fb" && nohup "$FB" emulators:start --only firestore,auth --project $PROJ > "$WORK/emu.log" 2>&1 &)
-for i in $(seq 1 60); do sleep 3; curl -s --noproxy localhost -o /dev/null http://localhost:$FSP/ && curl -s --noproxy localhost -o /dev/null http://localhost:$AUTHP/ && break; done
+emu_up(){ (cd "$WORK/fb" && nohup "$FB" emulators:start --only firestore,auth --project $PROJ >> "$WORK/emu.log" 2>&1 &)
+  for i in $(seq 1 60); do sleep 3; curl -s --noproxy localhost -o /dev/null http://localhost:$FSP/ && curl -s --noproxy localhost -o /dev/null http://localhost:$AUTHP/ && break; done; }
+emu_down(){ pkill -f "project $PROJ\$" 2>/dev/null; pkill -f "websocket_port $WSP" 2>/dev/null; sleep 4; }
+emu_up
 nohup node "$REPO/tests/run/gz-server.js" "$WORK/web" $WEBP > /dev/null 2>&1 &
 WEBPID=$!; sleep 1
 reset(){ curl -s --noproxy localhost -X DELETE "http://localhost:$FSP/emulator/v1/projects/$PROJ/databases/(default)/documents" >/dev/null; curl -s --noproxy localhost -X DELETE "http://localhost:$AUTHP/emulator/v1/projects/$PROJ/accounts" >/dev/null; }
@@ -47,6 +49,7 @@ done
 if [ "$LOOPN" -gt 0 ]; then
   mkdir -p "$WORK/out/loop"; a=0
   while [ $a -lt $LOOPN ]; do b=$((a+20)); [ $b -gt $LOOPN ] && b=$LOOPN
+    emu_down; emu_up   # 시험 서버는 오래 돌면 느려져서 20번마다 새로 켬
     reset; ( cd "$WORK/tests" && timeout 300 node demo-loop-firebase.js setup "$WORK/roster_fake.xlsx" "$WORK/t.xlsx" "$WORK/out/loop" >> "$WORK/out/loop-setup.log" 2>&1 )
     ( cd "$WORK/tests" && node -e "const {chromium}=require('playwright');(async()=>{const br=await chromium.launch();const p=await (await br.newContext()).newPage();await p.goto('http://localhost:$WEBP/index.html#/');await p.waitForTimeout(2500);console.log(await p.evaluate(()=>FBAPI.call('saveSettings',{code:'246810',pin:'1357',settings:{qrOn:true}}).then(()=>'qr ok',e=>e.message)));await br.close();})();" >> "$WORK/out/loop-setup.log" 2>&1 )
     ( cd "$WORK/tests" && timeout 3000 node demo-loop-firebase.js run $a $b "$WORK/t.xlsx" "$WORK/out/loop" >> "$WORK/out/loop.log" 2>&1 )

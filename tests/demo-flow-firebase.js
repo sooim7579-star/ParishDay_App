@@ -18,7 +18,7 @@ let r=await call('saveSettings',Object.assign({settings:{qrOn:true}},G));
 r=await call('boot',G); const progs=r.x.programs.filter(p=>p.active); ok(progs.length>=14,'preset programs '+progs.length);
 const V=await page(); const vc=callOn(V); await V.goto(U+'#/');await V.waitForTimeout(1500); await vc('boot',S);
 r=await vc('check',Object.assign({pid:progs.find(p=>p.date&&!p.locked).id,personId:'2026000000101',method:'봉사자 바코드'},S)); ok(r.ok,'real record (control)');
-const before=(await call('stats',G)).x.totals; console.log('before',JSON.stringify(before));
+let before; for(let i=0;i<20;i++){before=(await call('stats',G)).x.totals; if(before.totalChecks>=1)break; await A.waitForTimeout(500);}   // 다른 기기 출석이 현황판에 닿기까지 잠깐 기다림 console.log('before',JSON.stringify(before));
 r=await call('savePrograms',Object.assign({programs:progs.concat([{name:'시연',points:0,date:TODAY}])},G)); ok(r.ok,'add 시연 program');
 r=await call('boot',G); const demo=r.x.programs.find(p=>p.name==='시연'); ok(demo&&demo.token,'시연 has QR');
 // QR 인쇄 화면
